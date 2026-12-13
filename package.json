@@ -1,0 +1,12 @@
+{
+  "name": "factory-demo",
+  "version": "0.1.0",
+  "description": "Isolated demo target for architecture-driven agentic development",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
