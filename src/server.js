@@ -2,15 +2,16 @@ import { createServer } from 'node:http';
 import { Inventory } from './services/inventory.js';
 import { FulfillmentService } from './services/fulfillment.js';
 import { Order } from './models/order.js';
+import { DomainError } from './errors/domain-error.js';
 
-const inventory = new Inventory();
-const fulfillment = new FulfillmentService({ inventory });
 const orders = new Map();
 
-inventory.setStock('widget-1', 10);
-inventory.setStock('widget-2', 5);
-
-export function createServer_() {
+export function createServer_({ fulfillment: injectedFulfillment } = {}) {
+  const inventory = new Inventory();
+  const fulfillment =
+    injectedFulfillment ?? new FulfillmentService({ inventory });
+  inventory.setStock('widget-1', 10);
+  inventory.setStock('widget-2', 5);
   return createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
 
@@ -88,8 +89,13 @@ export function createServer_() {
       try {
         fulfillment.confirmOrder(order);
       } catch (error) {
-        res.writeHead(409, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: error.message }));
+        if (error instanceof DomainError) {
+          res.writeHead(error.httpStatus, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: error.message }));
+          return;
+        }
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'internal error' }));
         return;
       }
       res.writeHead(200, { 'content-type': 'application/json' });

@@ -1,3 +1,5 @@
+import { DomainError } from '../errors/domain-error.js';
+
 export const ORDER_STATUS = Object.freeze({
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
@@ -15,7 +17,7 @@ export class Order {
 
   confirm() {
     if (this.status !== ORDER_STATUS.PENDING) {
-      throw new Error(`Order ${this.id} cannot be confirmed from ${this.status}`);
+      throw new DomainError(`Order ${this.id} cannot be confirmed from ${this.status}`);
     }
     this.status = ORDER_STATUS.CONFIRMED;
   }
