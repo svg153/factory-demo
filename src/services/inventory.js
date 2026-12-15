@@ -1,3 +1,5 @@
+import { DomainError } from '../errors/domain-error.js';
+
 export class Inventory {
   constructor() {
     this.stock = new Map();
@@ -14,7 +16,7 @@ export class Inventory {
   reserve(productId, quantity) {
     const available = this.getStock(productId);
     if (available < quantity) {
-      throw new Error(`Insufficient stock for product ${productId}`);
+      throw new DomainError(`Insufficient stock for product ${productId}`);
     }
     this.stock.set(productId, available - quantity);
   }
