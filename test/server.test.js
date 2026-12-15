@@ -77,6 +77,22 @@ test('rejects a duplicate explicit ID and preserves the original order', async (
   assert.deepEqual(await retrieved.json(), original);
 });
 
+test('rejects a malformed JSON body with 400', async () => {
+  const response = await fetch(`${baseUrl}/orders`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{"customerId": "customer-bad",',
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid JSON body' });
+});
+
+test('rejects malformed percent-encoding in GET /orders/:id with 400', async () => {
+  const response = await fetch(`${baseUrl}/orders/%zz`);
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid order ID encoding' });
+});
+
 test('generates an ID when one is omitted', async () => {
   const response = await fetch(`${baseUrl}/orders`, {
     method: 'POST',

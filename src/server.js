@@ -22,6 +22,11 @@ export function createServer_() {
 
     if (req.method === 'POST' && url.pathname === '/orders') {
       const body = await readJson(req);
+      if (!body) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid JSON body' }));
+        return;
+      }
       let id = body.id;
       if (id == null) {
         let nextOrderNumber = orders.size + 1;
@@ -45,7 +50,15 @@ export function createServer_() {
 
     const orderMatch = url.pathname.match(/^\/orders\/([^/]+)$/);
     if (req.method === 'GET' && orderMatch) {
-      const order = orders.get(decodeURIComponent(orderMatch[1]));
+      let orderId;
+      try {
+        orderId = decodeURIComponent(orderMatch[1]);
+      } catch {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid order ID encoding' }));
+        return;
+      }
+      const order = orders.get(orderId);
       if (!order) {
         res.writeHead(404, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'order not found' }));
@@ -74,10 +87,21 @@ export function createServer_() {
   });
 }
 
+const MAX_BODY_BYTES = 64 * 1024;
+
 async function readJson(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    return null;
+  }
 }
 
 if (process.argv[1] && process.argv[1].endsWith('server.js')) {
