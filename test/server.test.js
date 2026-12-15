@@ -19,7 +19,7 @@ after(async () => {
 
 test('creates an order with an unused explicit ID', async () => {
   const expected = {
-    id: `explicit-${process.pid}`,
+    id: 'order-2',
     customerId: 'customer-1',
     items: [{ productId: 'widget-1', quantity: 1 }],
     status: 'pending',
@@ -33,6 +33,15 @@ test('creates an order with an unused explicit ID', async () => {
 
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), expected);
+
+  const automatic = await fetch(`${baseUrl}/orders`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ customerId: 'customer-auto-collision', items: [] }),
+  });
+  const generated = await automatic.json();
+  assert.equal(automatic.status, 201);
+  assert.equal(generated.id, 'order-3');
 });
 
 test('rejects a duplicate explicit ID and preserves the original order', async () => {

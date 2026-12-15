@@ -22,8 +22,12 @@ export function createServer_() {
 
     if (req.method === 'POST' && url.pathname === '/orders') {
       const body = await readJson(req);
-      const id = body.id ?? `order-${orders.size + 1}`;
-      if (orders.has(id)) {
+      let id = body.id;
+      if (id == null) {
+        let nextOrderNumber = orders.size + 1;
+        id = `order-${nextOrderNumber}`;
+        while (orders.has(id)) id = `order-${++nextOrderNumber}`;
+      } else if (orders.has(id)) {
         res.writeHead(409, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'order already exists' }));
         return;
