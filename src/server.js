@@ -22,13 +22,36 @@ export function createServer_() {
 
     if (req.method === 'POST' && url.pathname === '/orders') {
       const body = await readJson(req);
+      let id = body.id;
+      if (id == null) {
+        let nextOrderNumber = orders.size + 1;
+        id = `order-${nextOrderNumber}`;
+        while (orders.has(id)) id = `order-${++nextOrderNumber}`;
+      } else if (orders.has(id)) {
+        res.writeHead(409, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'order already exists' }));
+        return;
+      }
       const order = new Order({
-        id: body.id ?? `order-${orders.size + 1}`,
+        id,
         customerId: body.customerId,
         items: body.items ?? [],
       });
       orders.set(order.id, order);
       res.writeHead(201, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(order));
+      return;
+    }
+
+    const orderMatch = url.pathname.match(/^\/orders\/([^/]+)$/);
+    if (req.method === 'GET' && orderMatch) {
+      const order = orders.get(decodeURIComponent(orderMatch[1]));
+      if (!order) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'order not found' }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(order));
       return;
     }
