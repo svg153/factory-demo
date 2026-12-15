@@ -93,6 +93,87 @@ test('rejects malformed percent-encoding in GET /orders/:id with 400', async () 
   assert.deepEqual(await response.json(), { error: 'invalid order ID encoding' });
 });
 
+test('returns a controlled 409 when confirming with insufficient stock', async () => {
+  const id = `confirm-insufficient-${process.pid}`;
+  const created = await fetch(`${baseUrl}/orders`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id,
+      customerId: 'customer-stock',
+      items: [{ productId: 'widget-1', quantity: 999 }],
+    }),
+  });
+  assert.equal(created.status, 201);
+
+  const confirmed = await fetch(`${baseUrl}/orders/${encodeURIComponent(id)}/confirm`, {
+    method: 'POST',
+  });
+  assert.equal(confirmed.status, 409);
+  const body = await confirmed.json();
+  assert.match(body.error, /Insufficient stock for product widget-1/);
+
+  const health = await fetch(`${baseUrl}/health`);
+  assert.equal(health.status, 200);
+});
+
+test('rejects a double confirm with 409 and keeps serving', async () => {
+  const id = `confirm-twice-${process.pid}`;
+  const created = await fetch(`${baseUrl}/orders`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id,
+      customerId: 'customer-twice',
+      items: [{ productId: 'widget-2', quantity: 1 }],
+    }),
+  });
+  assert.equal(created.status, 201);
+
+  const first = await fetch(`${baseUrl}/orders/${encodeURIComponent(id)}/confirm`, {
+    method: 'POST',
+  });
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).status, 'confirmed');
+
+  const second = await fetch(`${baseUrl}/orders/${encodeURIComponent(id)}/confirm`, {
+    method: 'POST',
+  });
+  assert.equal(second.status, 409);
+  assert.match((await second.json()).error, /cannot be confirmed from confirmed/);
+
+  const retrieved = await fetch(`${baseUrl}/orders/${encodeURIComponent(id)}`);
+  assert.equal(retrieved.status, 200);
+  assert.equal((await retrieved.json()).status, 'confirmed');
+});
+
+test('decodes percent-encoded order IDs on confirm like GET', async () => {
+  const id = `confirm encoded ${process.pid}`;
+  const created = await fetch(`${baseUrl}/orders`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      id,
+      customerId: 'customer-encoded',
+      items: [],
+    }),
+  });
+  assert.equal(created.status, 201);
+
+  const confirmed = await fetch(
+    `${baseUrl}/orders/${encodeURIComponent(id)}/confirm`,
+    { method: 'POST' },
+  );
+  assert.equal(confirmed.status, 200);
+  assert.equal((await confirmed.json()).status, 'confirmed');
+});
+
+test('rejects malformed percent-encoding in confirm with 400', async () => {
+  const response = await fetch(`${baseUrl}/orders/%zz/confirm`, { method: 'POST' });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'invalid order ID encoding' });
+});
+
 test('generates an ID when one is omitted', async () => {
   const response = await fetch(`${baseUrl}/orders`, {
     method: 'POST',

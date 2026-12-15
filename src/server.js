@@ -69,14 +69,29 @@ export function createServer_() {
       return;
     }
 
-    if (req.method === 'POST' && url.pathname === `/orders/${url.pathname.split('/')[2]}/confirm`) {
-      const order = orders.get(url.pathname.split('/')[2]);
+    const confirmMatch = url.pathname.match(/^\/orders\/([^/]+)\/confirm$/);
+    if (req.method === 'POST' && confirmMatch) {
+      let orderId;
+      try {
+        orderId = decodeURIComponent(confirmMatch[1]);
+      } catch {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid order ID encoding' }));
+        return;
+      }
+      const order = orders.get(orderId);
       if (!order) {
         res.writeHead(404, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'order not found' }));
         return;
       }
-      fulfillment.confirmOrder(order);
+      try {
+        fulfillment.confirmOrder(order);
+      } catch (error) {
+        res.writeHead(409, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: error.message }));
+        return;
+      }
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(order));
       return;
