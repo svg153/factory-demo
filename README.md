@@ -23,3 +23,12 @@ node --test               # runs the test suite
 - `src/services/` — business logic (inventory, fulfillment)
 - `src/api/` — HTTP routes
 - `test/` — node:test suite
+
+[![CI](https://github.com/svg153/factory-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/svg153/factory-demo/actions/workflows/ci.yml)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  F[factory-demo] -->|demo target| S[canvas-software-factory pipeline]
+```
